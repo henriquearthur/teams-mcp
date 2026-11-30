@@ -7,6 +7,8 @@ vi.mock("node:fs", () => ({
   promises: {
     readFile: vi.fn(),
     writeFile: vi.fn(),
+    rename: vi.fn(),
+    rm: vi.fn(() => Promise.resolve()),
   },
 }));
 
@@ -102,7 +104,29 @@ describe("MSAL Cache Plugin", () => {
       await cachePlugin.afterCacheAccess(cacheContext);
 
       expect(serializeMock).toHaveBeenCalled();
-      expect(fs.writeFile).toHaveBeenCalledWith(CACHE_PATH, mockSerializedData, "utf8");
+      expect(fs.writeFile).toHaveBeenCalledWith(expect.any(String), mockSerializedData, {
+        encoding: "utf8",
+        mode: 0o600,
+      });
+      const tmpPath = vi.mocked(fs.writeFile).mock.calls[0]?.[0];
+      expect(tmpPath).toMatch(/^.+\.teams-mcp-token-cache\.json\..+\.tmp$/);
+      expect(fs.rename).toHaveBeenCalledWith(tmpPath, CACHE_PATH);
+      expect(fs.rm).not.toHaveBeenCalled();
+    });
+
+    it("should use a distinct temp file for each write", async () => {
+      const cacheContext = {
+        cacheHasChanged: true,
+        tokenCache: { serialize: () => "{}" },
+      } as unknown as TokenCacheContext;
+
+      await Promise.all([
+        cachePlugin.afterCacheAccess(cacheContext),
+        cachePlugin.afterCacheAccess(cacheContext),
+      ]);
+
+      const [first, second] = vi.mocked(fs.writeFile).mock.calls.map((call) => call[0]);
+      expect(first).not.toBe(second);
     });
 
     it("should not write cache data when cache has not changed", async () => {
@@ -119,6 +143,7 @@ describe("MSAL Cache Plugin", () => {
 
       expect(serializeMock).not.toHaveBeenCalled();
       expect(fs.writeFile).not.toHaveBeenCalled();
+      expect(fs.rename).not.toHaveBeenCalled();
     });
 
     it("should log error when cache write fails", async () => {
@@ -142,7 +167,13 @@ describe("MSAL Cache Plugin", () => {
       await cachePlugin.afterCacheAccess(cacheContext);
 
       expect(serializeMock).toHaveBeenCalled();
-      expect(fs.writeFile).toHaveBeenCalledWith(CACHE_PATH, mockSerializedData, "utf8");
+      expect(fs.writeFile).toHaveBeenCalledWith(expect.any(String), mockSerializedData, {
+        encoding: "utf8",
+        mode: 0o600,
+      });
+      const tmpPath = vi.mocked(fs.writeFile).mock.calls[0]?.[0];
+      expect(fs.rename).not.toHaveBeenCalled();
+      expect(fs.rm).toHaveBeenCalledWith(tmpPath, { force: true });
       expect(consoleErrorSpy).toHaveBeenCalledWith("Warning: Could not write token cache:", error);
 
       consoleErrorSpy.mockRestore();
