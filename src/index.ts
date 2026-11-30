@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { promises as fs } from "node:fs";
+import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -9,6 +10,7 @@ import {
   PublicClientApplication,
 } from "@azure/msal-node";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { MCP_PATH, startHttpServer } from "./http.js";
 import { cachePlugin } from "./msal-cache.js";
 import { AUTH_INFO_PATH, createMcpServer } from "./server.js";
 import { resolveScopes } from "./services/graph.js";
@@ -173,6 +175,21 @@ async function startMcpServer(readOnly: boolean) {
   console.error(`Microsoft Graph MCP Server started${readOnly ? " (read-only mode)" : ""}`);
 }
 
+async function startHttpMcpServer(readOnly: boolean) {
+  const host = process.env.TEAMS_MCP_HTTP_HOST || "127.0.0.1";
+  const port = Number(process.env.TEAMS_MCP_HTTP_PORT || 3978);
+  const allowedHosts = (process.env.TEAMS_MCP_ALLOWED_HOSTS || "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean);
+
+  const server = await startHttpServer({ host, port, allowedHosts, readOnly });
+  const bound = server.address() as AddressInfo;
+  console.error(
+    `Microsoft Graph MCP Server listening on http://${host}:${bound.port}${MCP_PATH}${readOnly ? " (read-only mode)" : ""}`
+  );
+}
+
 // Main function to handle both CLI and MCP server modes
 async function main() {
   const args = process.argv.slice(2);
@@ -191,6 +208,9 @@ async function main() {
       return;
     case "logout":
       await logout();
+      return;
+    case "serve":
+      await startHttpMcpServer(readOnly);
       return;
     case "help":
     case "--help":
@@ -211,12 +231,20 @@ async function main() {
         "  npx @henriquearthur/teams-mcp@latest logout                    # Clear authentication"
       );
       console.log(
+        "  npx @henriquearthur/teams-mcp@latest serve                     # Start MCP server over HTTP"
+      );
+      console.log(
         "  npx @henriquearthur/teams-mcp@latest                           # Start MCP server (default)"
       );
       console.log("");
       console.log("Environment variables:");
       console.log("  TEAMS_MCP_READ_ONLY=true  # Start MCP server in read-only mode");
       console.log("  AUTH_TOKEN=<jwt>          # Use a pre-existing access token");
+      console.log("  TEAMS_MCP_HTTP_HOST       # serve: address to bind (default 127.0.0.1)");
+      console.log("  TEAMS_MCP_HTTP_PORT       # serve: port (default 3978)");
+      console.log(
+        "  TEAMS_MCP_ALLOWED_HOSTS   # serve: extra accepted Host headers, comma separated"
+      );
       return;
     case undefined:
       // No command = start MCP server

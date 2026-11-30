@@ -148,6 +148,30 @@ describe("GraphService", () => {
   });
 
   describe("getClient", () => {
+    it("should initialize MSAL once for concurrent callers", async () => {
+      vi.mocked(Client.initWithMiddleware).mockReturnValue({} as any);
+
+      await Promise.all([graphService.getClient(), graphService.getClient()]);
+
+      expect(PublicClientApplication).toHaveBeenCalledTimes(1);
+    });
+
+    it("should retry initialization after a failed attempt", async () => {
+      vi.mocked(Client.initWithMiddleware).mockReturnValue({} as any);
+      vi.mocked(PublicClientApplication).mockImplementationOnce(function () {
+        return {
+          getTokenCache: vi.fn().mockReturnValue({
+            getAllAccounts: vi.fn().mockResolvedValue([]),
+          }),
+          acquireTokenSilent: vi.fn(),
+        };
+      } as any);
+
+      await expect(graphService.getClient()).rejects.toThrow("Not authenticated");
+      await expect(graphService.getClient()).resolves.toBeDefined();
+      expect(PublicClientApplication).toHaveBeenCalledTimes(2);
+    });
+
     it("should throw error when not authenticated", async () => {
       vi.mocked(PublicClientApplication).mockImplementationOnce(function () {
         return {
