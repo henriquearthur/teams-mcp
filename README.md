@@ -308,8 +308,20 @@ npx @henriquearthur/teams-mcp@latest authenticate --read-only  # Authenticate wi
 npx @henriquearthur/teams-mcp@latest check                     # Check authentication status
 npx @henriquearthur/teams-mcp@latest logout                    # Clear authentication
 npx @henriquearthur/teams-mcp@latest auth                      # Alias for authenticate
+npx @henriquearthur/teams-mcp@latest serve                     # Start MCP server over HTTP
 npx @henriquearthur/teams-mcp@latest                           # Start MCP server (default)
 ```
+
+### HTTP Mode
+
+`serve` exposes the server over Streamable HTTP at `POST /mcp`, for clients that connect by URL instead of spawning a process. One long-running process serves every client and owns the token cache, so authenticate once on that machine.
+
+```bash
+TEAMS_MCP_HTTP_PORT=3978 npx @henriquearthur/teams-mcp@latest serve
+# → http://127.0.0.1:3978/mcp
+```
+
+The endpoint has **no authentication**: anyone who can reach it acts as the signed-in user. Keep it on `127.0.0.1` and put a trusted network in front, for example `tailscale serve`. Requests whose `Host` header isn't `localhost`, `127.0.0.1` or `[::1]` on the bound port are rejected (DNS rebinding protection); add the public names in `TEAMS_MCP_ALLOWED_HOSTS`, e.g. `myhost.tailnet.ts.net:9443`.
 
 ### Environment Variables
 
@@ -318,6 +330,8 @@ npx @henriquearthur/teams-mcp@latest                           # Start MCP serve
 - `TEAMS_MCP_CLIENT_ID=<guid>` - Authenticate with your own Azure AD app registration instead of the default Microsoft Graph CLI app
 - `TEAMS_MCP_TENANT_ID=<guid-or-domain>` - Pin the authority to a specific tenant (e.g. `contoso.onmicrosoft.com`); required for single-tenant app registrations
 - `TEAMS_MCP_SCOPES="User.Read Chat.ReadWrite"` - Override the permission scopes requested during authentication (comma or space separated)
+- `TEAMS_MCP_HTTP_HOST` / `TEAMS_MCP_HTTP_PORT` - Address and port for `serve` (default `127.0.0.1:3978`)
+- `TEAMS_MCP_ALLOWED_HOSTS` - Extra `Host` header values `serve` accepts, comma separated
 
 ### Using Your Own Azure AD App Registration
 

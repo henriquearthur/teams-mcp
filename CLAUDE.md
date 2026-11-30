@@ -22,7 +22,8 @@ Every push to `main` publishes a new minor to npm through `.github/workflows/rel
 
 ## Architecture
 
-- **`src/index.ts`** — Dual-mode entrypoint: CLI commands (`authenticate`, `check`, `logout`) and MCP server. Routes via `process.argv`. Supports `--read-only` flag and `TEAMS_MCP_READ_ONLY` env var.
+- **`src/index.ts`** — Entrypoint: CLI commands (`authenticate`, `check`, `logout`), MCP server over stdio (default) or HTTP (`serve`). Routes via `process.argv`. Supports `--read-only` flag and `TEAMS_MCP_READ_ONLY` env var.
+- **`src/http.ts`** — `serve` command: stateless Streamable HTTP at `POST /mcp`, one `McpServer` per request over the shared `GraphService`. No auth; Host header allowlist against DNS rebinding.
 - **`src/server.ts`** — Builds the `McpServer` and registers the tool groups.
 - **`src/services/graph.ts`** — Singleton `GraphService` wrapping the Microsoft Graph client. Handles token acquisition (env `AUTH_TOKEN` or MSAL silent refresh). Exports `READ_ONLY_SCOPES` and `FULL_SCOPES`; `readOnlyMode` controls which scopes are requested. All Graph API calls go through `graphService.getClient()`.
 - **`src/tools/*.ts`** — Each file exports a `register*Tools(server, graphService, readOnly)` function registering MCP tools via `server.tool(name, description, zodSchema, handler)`, grouped by domain. When `readOnly` is true, write tools are skipped.
