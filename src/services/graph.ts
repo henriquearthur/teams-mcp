@@ -79,9 +79,22 @@ export class GraphService {
     return resolveScopes(this._readOnlyMode);
   }
 
-  private async initializeClient(): Promise<void> {
-    if (this.isInitialized) return;
+  private initializing: Promise<void> | undefined;
 
+  /**
+   * Initialize once even when several requests arrive together (HTTP mode serves
+   * concurrent clients). A failed attempt is not memoized, so a later call
+   * retries, e.g. after the user authenticates.
+   */
+  private initializeClient(): Promise<void> {
+    if (this.isInitialized) return Promise.resolve();
+    this.initializing ??= this.doInitializeClient().finally(() => {
+      this.initializing = undefined;
+    });
+    return this.initializing;
+  }
+
+  private async doInitializeClient(): Promise<void> {
     try {
       // Priority 1: AUTH_TOKEN environment variable (direct token injection)
       const envToken = process.env.AUTH_TOKEN;

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { promises as fs } from "node:fs";
+import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -182,9 +183,10 @@ async function startHttpMcpServer(readOnly: boolean) {
     .map((h) => h.trim())
     .filter(Boolean);
 
-  await startHttpServer({ host, port, allowedHosts, readOnly });
+  const server = await startHttpServer({ host, port, allowedHosts, readOnly });
+  const bound = server.address() as AddressInfo;
   console.error(
-    `Microsoft Graph MCP Server listening on http://${host}:${port}${MCP_PATH}${readOnly ? " (read-only mode)" : ""}`
+    `Microsoft Graph MCP Server listening on http://${host}:${bound.port}${MCP_PATH}${readOnly ? " (read-only mode)" : ""}`
   );
 }
 

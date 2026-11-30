@@ -321,7 +321,15 @@ TEAMS_MCP_HTTP_PORT=3978 npx @henriquearthur/teams-mcp@latest serve
 # → http://127.0.0.1:3978/mcp
 ```
 
-The endpoint has **no authentication**: anyone who can reach it acts as the signed-in user. Keep it on `127.0.0.1` and put a trusted network in front, for example `tailscale serve`. Requests whose `Host` header isn't `localhost`, `127.0.0.1` or `[::1]` on the bound port are rejected (DNS rebinding protection); add the public names in `TEAMS_MCP_ALLOWED_HOSTS`, e.g. `myhost.tailnet.ts.net:9443`.
+The endpoint has **no authentication**: anyone who can reach it acts as the signed-in user. Keep it on `127.0.0.1` and put a trusted network in front. Requests whose `Host` header isn't `localhost`, `127.0.0.1` or `[::1]` on the bound port get `403` (DNS rebinding protection); list the names clients use in `TEAMS_MCP_ALLOWED_HOSTS`, as `host:port`, or just `host` on port 443.
+
+For example, to reach it from your Tailscale network:
+
+```bash
+TEAMS_MCP_ALLOWED_HOSTS=myhost.tailnet.ts.net:9443 npx @henriquearthur/teams-mcp@latest serve
+tailscale serve --bg --https=9443 http://127.0.0.1:3978
+# clients: https://myhost.tailnet.ts.net:9443/mcp
+```
 
 ### Environment Variables
 

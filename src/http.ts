@@ -21,8 +21,14 @@ export interface HttpServerOptions {
  * only on a trusted network.
  */
 export async function startHttpServer(options: HttpServerOptions): Promise<Server> {
-  let allowedHosts: string[] = [];
+  // Filled in once the port is bound; until then every Host is rejected.
+  const hostAllowlist = new Set<string>();
   const server = createServer(async (req, res) => {
+    // Checking Host blocks DNS rebinding: a web page can't reach the server through its own hostname.
+    if (!hostAllowlist.has(req.headers.host?.toLowerCase() ?? "")) {
+      res.writeHead(403).end();
+      return;
+    }
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
     if (path !== MCP_PATH) {
       res.writeHead(404).end();
@@ -35,13 +41,8 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Serve
 
     try {
       const mcp = await createMcpServer(options.readOnly);
-      const transport = new StreamableHTTPServerTransport({
-        // Blocks DNS rebinding: a web page can't reach the server through its own hostname.
-        enableDnsRebindingProtection: true,
-        allowedHosts,
-      });
+      const transport = new StreamableHTTPServerTransport();
       res.on("close", () => {
-        void transport.close();
         void mcp.close();
       });
       // The SDK's transport typings clash with exactOptionalPropertyTypes.
@@ -62,11 +63,13 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Serve
 
   // Host headers a local client sends for the bound port, plus the configured extras.
   const { port } = server.address() as AddressInfo;
-  allowedHosts = [
+  for (const host of [
     `localhost:${port}`,
     `127.0.0.1:${port}`,
     `[::1]:${port}`,
     ...options.allowedHosts,
-  ];
+  ]) {
+    hostAllowlist.add(host.toLowerCase());
+  }
   return server;
 }
